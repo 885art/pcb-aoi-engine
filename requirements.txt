@@ -7,9 +7,9 @@ torchvision==0.21.0+cu124
 ultralytics==8.4.240
 sahi==0.14.2
 
-# Inference Acceleration (pinned for CUDA 12.4 + cuDNN 9 + TRT 10.x PTQ INT8 compatibility)
+# Inference Acceleration (pinned for CUDA 12.4 + cuDNN 9 + TRT 10.x PTQ INT8 + torch sympy==1.13.1 compatibility)
 onnx==1.19.1
-onnxslim==0.1.100
+onnxslim==0.1.57
 onnxruntime-gpu==1.23.2
 tensorrt-cu12==10.16.1.11
 
@@ -30,3 +30,10 @@ PyYAML==6.0.5
 tqdm==4.70.2
 psutil==7.2.2
 requests==2.34.2
+
+# API Serving & Observability
+fastapi==0.168.1
+uvicorn[standard]==0.58.0
+python-multipart==0.0.34
+prometheus-client==0.27.0
+pydantic==2.14.4

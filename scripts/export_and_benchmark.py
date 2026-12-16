@@ -66,6 +66,17 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--skip-export", action="store_true", help="Skip model export if files exist.")
     parser.add_argument("--skip-eval", action="store_true", help="Skip Test-set mAP evaluation.")
     parser.add_argument(
+        "--export-only",
+        action="store_true",
+        help="Only export requested model artifacts and exit (used by Docker entrypoint).",
+    )
+    parser.add_argument(
+        "--export-target",
+        choices=("all", "fp16", "int8", "onnx"),
+        default="all",
+        help="Which artifact(s) to export when running export.",
+    )
+    parser.add_argument(
         "--output-json",
         type=Path,
         default=Path("reports/export_benchmark.json"),
@@ -104,6 +115,7 @@ def export_models(
     output_dir: Path,
     imgsz: int,
     workspace: int,
+    export_target: str = "all",
 ) -> dict[str, Path]:
     """Export TRT FP16, TRT INT8 (train-only calib), and clean simplified ONNX FP32."""
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -119,69 +131,72 @@ def export_models(
 
     try:
         # 1. TensorRT FP16
-        print("\n[EXPORT 1/3] Exporting TensorRT FP16 engine...")
-        model_fp16 = YOLO(str(work_pt))
-        exported_fp16 = Path(
-            model_fp16.export(
-                format="engine",
-                imgsz=imgsz,
-                batch=1,
-                half=True,
-                device=0,
-                workspace=workspace,
-                simplify=True,
-                verbose=False,
+        if export_target in ("all", "fp16"):
+            print("\n[EXPORT] Exporting TensorRT FP16 engine...")
+            model_fp16 = YOLO(str(work_pt))
+            exported_fp16 = Path(
+                model_fp16.export(
+                    format="engine",
+                    imgsz=imgsz,
+                    batch=1,
+                    half=True,
+                    device=0,
+                    workspace=workspace,
+                    simplify=True,
+                    verbose=False,
+                )
             )
-        )
-        shutil.move(str(exported_fp16), str(fp16_target))
-        print(f"[EXPORT 1/3] Saved -> {fp16_target} ({fp16_target.stat().st_size / 1e6:.2f} MB)")
-        del model_fp16
-        gc.collect()
-        torch.cuda.empty_cache()
+            shutil.move(str(exported_fp16), str(fp16_target))
+            print(f"[EXPORT] Saved -> {fp16_target} ({fp16_target.stat().st_size / 1e6:.2f} MB)")
+            del model_fp16
+            gc.collect()
+            torch.cuda.empty_cache()
 
         # 2. TensorRT INT8 PTQ (strictly calibrated on train-only pcb_calib.yaml)
-        verify_calib_anti_leakage(calib_yaml)
-        print("\n[EXPORT 2/3] Exporting TensorRT INT8 engine (train-only PTQ calibration)...")
-        model_int8 = YOLO(str(work_pt))
-        exported_int8 = Path(
-            model_int8.export(
-                format="engine",
-                imgsz=imgsz,
-                batch=1,
-                int8=True,
-                data=str(calib_yaml.resolve()),
-                device=0,
-                workspace=workspace,
-                simplify=True,
-                verbose=False,
+        if export_target in ("all", "int8"):
+            verify_calib_anti_leakage(calib_yaml)
+            print("\n[EXPORT] Exporting TensorRT INT8 engine (train-only PTQ calibration)...")
+            model_int8 = YOLO(str(work_pt))
+            exported_int8 = Path(
+                model_int8.export(
+                    format="engine",
+                    imgsz=imgsz,
+                    batch=1,
+                    int8=True,
+                    data=str(calib_yaml.resolve()),
+                    device=0,
+                    workspace=workspace,
+                    simplify=True,
+                    verbose=False,
+                )
             )
-        )
-        shutil.move(str(exported_int8), str(int8_target))
-        print(f"[EXPORT 2/3] Saved -> {int8_target} ({int8_target.stat().st_size / 1e6:.2f} MB)")
-        del model_int8
-        gc.collect()
-        torch.cuda.empty_cache()
+            shutil.move(str(exported_int8), str(int8_target))
+            print(f"[EXPORT] Saved -> {int8_target} ({int8_target.stat().st_size / 1e6:.2f} MB)")
+            del model_int8
+            gc.collect()
+            torch.cuda.empty_cache()
 
         # 3. Clean Simplified ONNX FP32 (exported last so TRT builder cannot overwrite it)
-        print("\n[EXPORT 3/3] Exporting simplified ONNX FP32 model...")
-        model_onnx = YOLO(str(work_pt))
-        exported_onnx = Path(
-            model_onnx.export(
-                format="onnx",
-                imgsz=imgsz,
-                batch=1,
-                opset=17,
-                simplify=True,
-                dynamic=False,
-                device=0,
-                verbose=False,
+        if export_target in ("all", "onnx"):
+            print("\n[EXPORT] Exporting simplified ONNX FP32 model...")
+            model_onnx = YOLO(str(work_pt))
+            exported_onnx = Path(
+                model_onnx.export(
+                    format="onnx",
+                    imgsz=imgsz,
+                    batch=1,
+                    opset=17,
+                    simplify=True,
+                    dynamic=False,
+                    device=0,
+                    verbose=False,
+                )
             )
-        )
-        shutil.move(str(exported_onnx), str(onnx_target))
-        print(f"[EXPORT 3/3] Saved -> {onnx_target} ({onnx_target.stat().st_size / 1e6:.2f} MB)")
-        del model_onnx
-        gc.collect()
-        torch.cuda.empty_cache()
+            shutil.move(str(exported_onnx), str(onnx_target))
+            print(f"[EXPORT] Saved -> {onnx_target} ({onnx_target.stat().st_size / 1e6:.2f} MB)")
+            del model_onnx
+            gc.collect()
+            torch.cuda.empty_cache()
     finally:
         # Clean up temporary weights & intermediate export files
         for tmp_p in output_dir.glob(f"_{stem}_export_tmp*"):
@@ -343,7 +358,12 @@ def main() -> None:
             output_dir=args.output_dir,
             imgsz=args.imgsz,
             workspace=args.workspace,
+            export_target=args.export_target,
         )
+
+    if args.export_only:
+        print("[DONE] Export-only mode finished.")
+        return
 
     sample_path, sample_bgr = pick_sample_test_tile(args.data)
     print(f"\n[BENCH] Using sample test tile: {sample_path} ({sample_bgr.shape[1]}x{sample_bgr.shape[0]})")
@@ -416,12 +436,12 @@ def main() -> None:
     for key in ("pytorch_fp32", "onnx_cuda", "tensorrt_fp16", "tensorrt_int8"):
         r = records[key]
         a = r["accuracy"]
-        l = r["latency"]
+        lat = r["latency"]
         print(
             f"  {r['label']:<26} | {r['size_mb']:>7.2f} | {a.get('map50', 0):>6.4f} | "
             f"{a.get('map50_95', 0):>8.4f} | {a.get('recall', 0):>6.4f} | "
-            f"{l['gpu_infer_ms']['mean']:>7.2f} | {l['e2e_ms']['p50']:>7.2f} | "
-            f"{l['e2e_ms']['p95']:>7.2f} | {l['e2e_ms']['p99']:>7.2f} | {l['e2e_fps']:>7.1f}"
+            f"{lat['gpu_infer_ms']['mean']:>7.2f} | {lat['e2e_ms']['p50']:>7.2f} | "
+            f"{lat['e2e_ms']['p95']:>7.2f} | {lat['e2e_ms']['p99']:>7.2f} | {lat['e2e_fps']:>7.1f}"
         )
     print(f"\nSaved benchmark JSON: {args.output_json}")
 

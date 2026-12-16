@@ -1,0 +1,28 @@
+[project]
+name = "pcb-aoi-engine"
+version = "1.0.0"
+description = "End-to-end PCB AOI defect detection engine with leak-free group splitting, GPU-sliced TensorRT inference, and Prometheus observability."
+requires-python = ">=3.12"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+exclude = [
+    ".venv",
+    "data",
+    "models",
+    "runs",
+    "assets",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = [
+    "E501",  # Handled pragmatically for formatted benchmark tables / long CLI help strings
+    "B008",  # FastAPI Depends/File/Query defaults in function signatures
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-v"

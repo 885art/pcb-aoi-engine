@@ -14,7 +14,6 @@ import json
 import os
 import time
 import xml.etree.ElementTree as ET
-from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -244,7 +243,7 @@ def evaluate_predictions(
     per_image_outcome: dict[str, dict[str, Any]] = {}
     tot_tp = tot_fp = tot_fn = 0
 
-    for stem, gt_boxes in gt_by_image.items():
+    for stem in gt_by_image:
         per_image_outcome[stem] = {"tp": 0, "fp": 0, "fn": 0, "matched_gt": [], "missed_gt": [], "fp_dets": []}
 
     for cls_id, cls_name in enumerate(CLASS_NAMES):
@@ -349,7 +348,7 @@ def run_baseline_inference(
             xyxy = res.boxes.xyxy.cpu().numpy()
             confs = res.boxes.conf.cpu().numpy()
             clss = res.boxes.cls.cpu().numpy().astype(int)
-            for box, sc, cid in zip(xyxy, confs, clss):
+            for box, sc, cid in zip(xyxy, confs, clss, strict=True):
                 dets.append(
                     Detection(float(box[0]), float(box[1]), float(box[2]), float(box[3]), float(sc), int(cid))
                 )
@@ -494,12 +493,19 @@ def save_comparison_visuals(
         fig = plt.figure(figsize=(16, 10), dpi=140)
         gs = fig.add_gridspec(2, 2, height_ratios=[2.2, 1.0], hspace=0.22, wspace=0.08)
 
-        def draw_panel(ax: Any, res: dict[str, Any], title: str, crop_box: tuple[int, int, int, int] | None = None) -> None:
+        def draw_panel(
+            ax: Any,
+            res: dict[str, Any],
+            title: str,
+            crop_box: tuple[int, int, int, int] | None = None,
+            img: np.ndarray = img_rgb,
+            zoom_rect: tuple[int, int, int, int] = (x1c, y1c, x2c, y2c),
+        ) -> None:
             if crop_box is None:
-                ax.imshow(img_rgb)
+                ax.imshow(img)
                 ox, oy = 0, 0
             else:
-                ax.imshow(img_rgb[crop_box[1] : crop_box[3], crop_box[0] : crop_box[2]])
+                ax.imshow(img[crop_box[1] : crop_box[3], crop_box[0] : crop_box[2]])
                 ox, oy = crop_box[0], crop_box[1]
 
             lw = 2.2 if crop_box is None else 2.5
@@ -567,10 +573,11 @@ def save_comparison_visuals(
 
             if crop_box is None:
                 # Highlight zoom region in cyan
+                zx1, zy1, zx2, zy2 = zoom_rect
                 zrect = patches.Rectangle(
-                    (x1c, y1c),
-                    x2c - x1c,
-                    y2c - y1c,
+                    (zx1, zy1),
+                    zx2 - zx1,
+                    zy2 - zy1,
                     linewidth=1.8,
                     linestyle="-.",
                     edgecolor="#00E5FF",
@@ -687,7 +694,7 @@ def main() -> None:
     b = result["baseline_full_640"]["overall"]
     s = result["tiled_sahi_640"]["overall"]
     print(
-        f"  Method                  | Precision |  Recall  |    F1    |  mAP@50  | mAP@50-95 | Avg ms/img"
+        "  Method                  | Precision |  Recall  |    F1    |  mAP@50  | mAP@50-95 | Avg ms/img"
     )
     print("  " + "-" * 84)
     print(

@@ -1,0 +1,46 @@
+services:
+  pcb-aoi-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: pcb-aoi-engine:latest
+    container_name: pcb-aoi-api
+    ports:
+      - "8000:8000"
+    environment:
+      - MODELS_DIR=/app/models
+      - MODEL_PRECISION=${MODEL_PRECISION:-int8}
+      - REBUILD_ENGINE=${REBUILD_ENGINE:-0}
+      - CONF_THRESHOLD=${CONF_THRESHOLD:-0.25}
+      - IOS_THRESHOLD=${IOS_THRESHOLD:-0.50}
+      - WARMUP_RUNS=${WARMUP_RUNS:-5}
+    volumes:
+      - ./models:/app/models
+      - ./data/processed:/app/data/processed:ro
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    container_name: pcb-aoi-prometheus
+    profiles: ["monitoring"]
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      pcb-aoi-api:
+        condition: service_healthy
+    restart: unless-stopped
