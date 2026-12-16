@@ -1,0 +1,338 @@
+{
+  "deploy_full_image_accuracy": {
+    "fp16": {
+      "backend": "tensorrt_fp16",
+      "model_path": "models/yolo11s_pcb_tiled_fp16.engine",
+      "overall": {
+        "total_gt": 606,
+        "tp": 573,
+        "fp": 69,
+        "fn": 33,
+        "precision": 0.8925,
+        "recall": 0.9455,
+        "f1": 0.9183,
+        "map50": 0.9119,
+        "map50_95": 0.4271
+      },
+      "per_class": {
+        "missing_hole": {
+          "gt": 102,
+          "tp": 95,
+          "fp": 7,
+          "fn": 7,
+          "precision": 0.9314,
+          "recall": 0.9314,
+          "f1": 0.9314,
+          "ap50": 0.9061,
+          "ap50_95": 0.4089
+        },
+        "mouse_bite": {
+          "gt": 100,
+          "tp": 97,
+          "fp": 8,
+          "fn": 3,
+          "precision": 0.9238,
+          "recall": 0.97,
+          "f1": 0.9463,
+          "ap50": 0.9412,
+          "ap50_95": 0.4621
+        },
+        "open_circuit": {
+          "gt": 101,
+          "tp": 101,
+          "fp": 4,
+          "fn": 0,
+          "precision": 0.9619,
+          "recall": 1.0,
+          "f1": 0.9806,
+          "ap50": 0.9931,
+          "ap50_95": 0.519
+        },
+        "short": {
+          "gt": 101,
+          "tp": 93,
+          "fp": 10,
+          "fn": 8,
+          "precision": 0.9029,
+          "recall": 0.9208,
+          "f1": 0.9118,
+          "ap50": 0.8755,
+          "ap50_95": 0.3641
+        },
+        "spur": {
+          "gt": 101,
+          "tp": 89,
+          "fp": 34,
+          "fn": 12,
+          "precision": 0.7236,
+          "recall": 0.8812,
+          "f1": 0.7946,
+          "ap50": 0.7874,
+          "ap50_95": 0.3413
+        },
+        "spurious_copper": {
+          "gt": 101,
+          "tp": 98,
+          "fp": 6,
+          "fn": 3,
+          "precision": 0.9423,
+          "recall": 0.9703,
+          "f1": 0.9561,
+          "ap50": 0.9677,
+          "ap50_95": 0.4672
+        }
+      },
+      "per_board": {
+        "board_11": {
+          "total_gt": 303,
+          "tp": 281,
+          "fp": 46,
+          "fn": 22,
+          "precision": 0.8593,
+          "recall": 0.9274,
+          "f1": 0.8921,
+          "map50": 0.8791,
+          "map50_95": 0.3772
+        },
+        "board_12": {
+          "total_gt": 303,
+          "tp": 292,
+          "fp": 23,
+          "fn": 11,
+          "precision": 0.927,
+          "recall": 0.9637,
+          "f1": 0.945,
+          "map50": 0.9402,
+          "map50_95": 0.479
+        }
+      }
+    },
+    "int8": {
+      "backend": "tensorrt_int8",
+      "model_path": "models/yolo11s_pcb_tiled_int8.engine",
+      "overall": {
+        "total_gt": 606,
+        "tp": 545,
+        "fp": 40,
+        "fn": 61,
+        "precision": 0.9316,
+        "recall": 0.8993,
+        "f1": 0.9152,
+        "map50": 0.8976,
+        "map50_95": 0.4097
+      },
+      "per_class": {
+        "missing_hole": {
+          "gt": 102,
+          "tp": 100,
+          "fp": 2,
+          "fn": 2,
+          "precision": 0.9804,
+          "recall": 0.9804,
+          "f1": 0.9804,
+          "ap50": 0.9754,
+          "ap50_95": 0.4306
+        },
+        "mouse_bite": {
+          "gt": 100,
+          "tp": 99,
+          "fp": 4,
+          "fn": 1,
+          "precision": 0.9612,
+          "recall": 0.99,
+          "f1": 0.9754,
+          "ap50": 0.9707,
+          "ap50_95": 0.48
+        },
+        "open_circuit": {
+          "gt": 101,
+          "tp": 101,
+          "fp": 1,
+          "fn": 0,
+          "precision": 0.9902,
+          "recall": 1.0,
+          "f1": 0.9951,
+          "ap50": 0.9964,
+          "ap50_95": 0.4937
+        },
+        "short": {
+          "gt": 101,
+          "tp": 84,
+          "fp": 11,
+          "fn": 17,
+          "precision": 0.8842,
+          "recall": 0.8317,
+          "f1": 0.8571,
+          "ap50": 0.796,
+          "ap50_95": 0.2887
+        },
+        "spur": {
+          "gt": 101,
+          "tp": 83,
+          "fp": 16,
+          "fn": 18,
+          "precision": 0.8384,
+          "recall": 0.8218,
+          "f1": 0.83,
+          "ap50": 0.751,
+          "ap50_95": 0.3181
+        },
+        "spurious_copper": {
+          "gt": 101,
+          "tp": 78,
+          "fp": 6,
+          "fn": 23,
+          "precision": 0.9286,
+          "recall": 0.7723,
+          "f1": 0.8432,
+          "ap50": 0.8963,
+          "ap50_95": 0.4473
+        }
+      },
+      "per_board": {
+        "board_11": {
+          "total_gt": 303,
+          "tp": 260,
+          "fp": 25,
+          "fn": 43,
+          "precision": 0.9123,
+          "recall": 0.8581,
+          "f1": 0.8844,
+          "map50": 0.8738,
+          "map50_95": 0.3686
+        },
+        "board_12": {
+          "total_gt": 303,
+          "tp": 285,
+          "fp": 15,
+          "fn": 18,
+          "precision": 0.95,
+          "recall": 0.9406,
+          "f1": 0.9453,
+          "map50": 0.9335,
+          "map50_95": 0.4702
+        }
+      }
+    }
+  },
+  "apples_to_apples_latency": {
+    "num_images": 30,
+    "boards": {
+      "11": 15,
+      "12": 15
+    },
+    "conf_threshold": 0.25,
+    "tile_size": 640,
+    "overlap": 0.2,
+    "methods": {
+      "pytorch_sahi": {
+        "label": "PyTorch FP32 + SAHI (conf=0.25, NMS-IOS)",
+        "in_memory_ms": {
+          "mean": 166.72,
+          "p50": 166.32,
+          "p95": 173.55
+        },
+        "from_jpeg_ms": {
+          "mean": 190.76,
+          "p50": 190.06,
+          "p95": 201.9
+        },
+        "speedup_in_memory": 1.0,
+        "speedup_from_jpeg": 1.0
+      },
+      "deploy_onnx": {
+        "label": "Deploy Engine ONNX CUDA (conf=0.25, NMS-IOS)",
+        "backend": "onnx_cuda",
+        "in_memory_ms": {
+          "mean": 133.2,
+          "p50": 133.07,
+          "p95": 140.11
+        },
+        "from_jpeg_ms": {
+          "mean": 152.53,
+          "p50": 152.6,
+          "p95": 163.87
+        },
+        "speedup_in_memory": 1.25,
+        "speedup_from_jpeg": 1.25
+      },
+      "deploy_fp16": {
+        "label": "Deploy Engine TensorRT FP16 (conf=0.25, NMS-IOS)",
+        "backend": "tensorrt_fp16",
+        "in_memory_ms": {
+          "mean": 33.66,
+          "p50": 33.23,
+          "p95": 37.24
+        },
+        "from_jpeg_ms": {
+          "mean": 51.89,
+          "p50": 52.65,
+          "p95": 58.22
+        },
+        "speedup_in_memory": 4.95,
+        "speedup_from_jpeg": 3.68
+      },
+      "deploy_int8": {
+        "label": "Deploy Engine TensorRT INT8 (conf=0.25, NMS-IOS)",
+        "backend": "tensorrt_int8",
+        "in_memory_ms": {
+          "mean": 31.54,
+          "p50": 31.28,
+          "p95": 33.42
+        },
+        "from_jpeg_ms": {
+          "mean": 50.58,
+          "p50": 50.89,
+          "p95": 57.0
+        },
+        "speedup_in_memory": 5.29,
+        "speedup_from_jpeg": 3.77
+      }
+    }
+  },
+  "error_audit": {
+    "spur": {
+      "total_fp": 34,
+      "fp_by_board": {
+        "11": 26,
+        "12": 8
+      },
+      "fp_reasons": {
+        "confused_with_short": 2,
+        "poor_loc_or_dup_on_same_gt": 12,
+        "confused_with_spurious_copper": 19,
+        "background_false_alarm": 1
+      },
+      "total_fn": 12,
+      "fn_by_board": {
+        "11": 7,
+        "12": 5
+      },
+      "fn_reasons": {
+        "low_iou_localization (<0.50)": 11,
+        "misclassified_as_mouse_bite": 1
+      },
+      "contact_sheet": "assets/error_audit_spur.png"
+    },
+    "short": {
+      "total_fp": 10,
+      "fp_by_board": {
+        "11": 5,
+        "12": 5
+      },
+      "fp_reasons": {
+        "poor_loc_or_dup_on_same_gt": 8,
+        "confused_with_spur": 2
+      },
+      "total_fn": 8,
+      "fn_by_board": {
+        "11": 4,
+        "12": 4
+      },
+      "fn_reasons": {
+        "low_iou_localization (<0.50)": 8
+      },
+      "contact_sheet": "assets/error_audit_short.png"
+    }
+  }
+}

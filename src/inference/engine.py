@@ -244,7 +244,7 @@ class PCBAOIEngine:
         self,
         models_dir: Path | str = "models",
         model_path: Path | str | None = None,
-        precision: str = "int8",
+        precision: str = "fp16",
         tile_size: int = 640,
         overlap: float = 0.20,
         default_conf: float = 0.25,
@@ -490,7 +490,7 @@ def create_engine_from_env() -> PCBAOIEngine:
     """Factory reading deployment parameters from environment variables."""
     model_path = os.getenv("MODEL_PATH") or None
     models_dir = os.getenv("MODELS_DIR", "models")
-    precision = os.getenv("MODEL_PRECISION", "int8")
+    precision = os.getenv("MODEL_PRECISION", "fp16")
     tile_size = int(os.getenv("TILE_SIZE", "640"))
     overlap = float(os.getenv("TILE_OVERLAP", "0.20"))
     conf = float(os.getenv("CONF_THRESHOLD", "0.25"))

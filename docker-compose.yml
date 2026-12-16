@@ -9,7 +9,7 @@ services:
       - "8000:8000"
     environment:
       - MODELS_DIR=/app/models
-      - MODEL_PRECISION=${MODEL_PRECISION:-int8}
+      - MODEL_PRECISION=${MODEL_PRECISION:-fp16}
       - REBUILD_ENGINE=${REBUILD_ENGINE:-0}
       - CONF_THRESHOLD=${CONF_THRESHOLD:-0.25}
       - IOS_THRESHOLD=${IOS_THRESHOLD:-0.50}
