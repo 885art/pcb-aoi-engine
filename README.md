@@ -1,6 +1,6 @@
 # PCB AOI High-Performance Defect Detection Engine
 
-[![CI (Ruff Lint & Pytest)](https://img.shields.io/badge/CI-Ruff%20%2B%20Pytest-brightgreen)](.github/workflows/ci.yml)
+[![CI (Ruff Lint & Pytest)](https://github.com/885art/pcb-aoi-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/885art/pcb-aoi-engine/actions/workflows/ci.yml)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-blue)](pyproject.toml)
 [![CUDA 12.4 / TensorRT 10.16](https://img.shields.io/badge/CUDA%2012.4-TensorRT%2010.16-76B900)](Dockerfile)
 [![FastAPI + Prometheus](https://img.shields.io/badge/FastAPI-Prometheus-009688)](src/api/main.py)
