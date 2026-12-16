@@ -1,0 +1,129 @@
+{
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "torch": "2.6.0+cu124",
+    "cuda": "12.4"
+  },
+  "config": {
+    "imgsz": 640,
+    "batch": 1,
+    "warmup": 50,
+    "runs": 300,
+    "test_data": "data/processed/pcb_tiles.yaml",
+    "calib_data": "data/processed/pcb_calib.yaml"
+  },
+  "models": {
+    "pytorch_fp32": {
+      "label": "PyTorch FP32 (.pt)",
+      "path": "models/yolo11s_pcb_tiled.pt",
+      "size_mb": 18.29,
+      "accuracy": {
+        "precision": 0.9567,
+        "recall": 0.9571,
+        "map50": 0.9573,
+        "map50_95": 0.4806
+      },
+      "latency": {
+        "gpu_infer_ms": {
+          "mean": 4.965,
+          "p50": 4.772,
+          "p95": 6.14,
+          "p99": 6.822
+        },
+        "e2e_ms": {
+          "mean": 5.83,
+          "p50": 5.552,
+          "p95": 7.393,
+          "p99": 9.565
+        },
+        "gpu_fps": 201.4,
+        "e2e_fps": 171.5
+      }
+    },
+    "onnx_cuda": {
+      "label": "ONNX Runtime CUDA (.onnx)",
+      "path": "models/yolo11s_pcb_tiled.onnx",
+      "size_mb": 36.18,
+      "accuracy": {
+        "precision": 0.9542,
+        "recall": 0.9604,
+        "map50": 0.9619,
+        "map50_95": 0.4815
+      },
+      "latency": {
+        "gpu_infer_ms": {
+          "mean": 4.157,
+          "p50": 3.829,
+          "p95": 5.681,
+          "p99": 6.234
+        },
+        "e2e_ms": {
+          "mean": 4.484,
+          "p50": 4.302,
+          "p95": 5.531,
+          "p99": 6.146
+        },
+        "gpu_fps": 240.6,
+        "e2e_fps": 223.0,
+        "ort_providers": [
+          "CUDAExecutionProvider",
+          "CPUExecutionProvider"
+        ]
+      }
+    },
+    "tensorrt_fp16": {
+      "label": "TensorRT FP16 (.engine)",
+      "path": "models/yolo11s_pcb_tiled_fp16.engine",
+      "size_mb": 20.81,
+      "accuracy": {
+        "precision": 0.9542,
+        "recall": 0.9606,
+        "map50": 0.9618,
+        "map50_95": 0.4812
+      },
+      "latency": {
+        "gpu_infer_ms": {
+          "mean": 0.889,
+          "p50": 0.762,
+          "p95": 1.165,
+          "p99": 1.24
+        },
+        "e2e_ms": {
+          "mean": 1.31,
+          "p50": 1.274,
+          "p95": 1.56,
+          "p99": 1.748
+        },
+        "gpu_fps": 1125.4,
+        "e2e_fps": 763.2
+      }
+    },
+    "tensorrt_int8": {
+      "label": "TensorRT INT8 (.engine)",
+      "path": "models/yolo11s_pcb_tiled_int8.engine",
+      "size_mb": 10.88,
+      "accuracy": {
+        "precision": 0.9477,
+        "recall": 0.9559,
+        "map50": 0.956,
+        "map50_95": 0.47
+      },
+      "latency": {
+        "gpu_infer_ms": {
+          "mean": 0.75,
+          "p50": 0.679,
+          "p95": 0.932,
+          "p99": 1.118
+        },
+        "e2e_ms": {
+          "mean": 1.157,
+          "p50": 1.125,
+          "p95": 1.333,
+          "p99": 1.454
+        },
+        "gpu_fps": 1333.8,
+        "e2e_fps": 864.7
+      }
+    }
+  }
+}

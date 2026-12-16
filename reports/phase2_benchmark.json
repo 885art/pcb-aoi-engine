@@ -1,0 +1,188 @@
+{
+  "phase": "Phase 2: Model Comparison, SAHI Full-Image Evaluation & TensorRT Acceleration Benchmark",
+  "hardware_and_env": {
+    "gpu": "NVIDIA GeForce RTX 4090 (24 GB VRAM)",
+    "python": "3.12.3",
+    "torch": "2.6.0+cu124",
+    "cuda": "12.4",
+    "ultralytics": "8.4.240",
+    "sahi": "0.14.2",
+    "onnx": "1.19.1",
+    "onnxslim": "0.1.100",
+    "onnxruntime_gpu": "1.23.2",
+    "tensorrt_cu12": "10.16.1.11",
+    "compatibility_notes": [
+      "Pinned tensorrt-cu12==10.16.1.11 (CUDA 12) instead of tensorrt 11.x (CUDA 13), which removed BuilderFlag.INT8/FP16 and legacy PTQ int8_calibrator.",
+      "Pinned onnxruntime-gpu==1.23.2 (CUDA 12 + cuDNN 9) instead of 1.32.0 (CUDA 13, libcublasLt.so.13), with ort.preload_dlls() so CUDAExecutionProvider attaches cleanly.",
+      "Pinned onnx==1.19.1 (max IR v11) for full compatibility with onnxruntime-gpu==1.23.2 (max IR v11) and TensorRT 10.16."
+    ]
+  },
+  "training": {
+    "split_strategy": "Group Split by PCB Motherboard Template ID (Train: 01,04,05,06,07,08 | Val: 09,10 | Test: 11,12)",
+    "baseline_full_640": {
+      "model": "yolo11s.pt",
+      "data": "data/processed/pcb_full.yaml",
+      "weights": "models/yolo11s_pcb_full.pt",
+      "imgsz": 640,
+      "epochs": 60,
+      "patience": 15,
+      "batch": 16,
+      "seed": 42,
+      "val_metrics": {
+        "precision": 0.962,
+        "recall": 0.798,
+        "map50": 0.885,
+        "map50_95": 0.464
+      }
+    },
+    "tiled_640": {
+      "model": "yolo11s.pt",
+      "data": "data/processed/pcb_tiles.yaml",
+      "weights": "models/yolo11s_pcb_tiled.pt",
+      "imgsz": 640,
+      "epochs": 60,
+      "patience": 15,
+      "batch": 32,
+      "seed": 42,
+      "val_metrics": {
+        "precision": 0.919,
+        "recall": 0.941,
+        "map50": 0.975,
+        "map50_95": 0.539
+      }
+    }
+  },
+  "full_image_test_evaluation": {
+    "config": {
+      "test_images": 120,
+      "test_boards": ["11", "12"],
+      "total_gt_boxes": 606,
+      "op_conf": 0.25,
+      "map_conf": 0.01,
+      "iou_thr": 0.5,
+      "sahi_slice_size": 640,
+      "sahi_overlap": 0.2,
+      "sahi_postprocess": "NMS (IOS >= 0.5)"
+    },
+    "baseline_full_640": {
+      "overall": {
+        "total_gt": 606,
+        "tp": 565,
+        "fp": 260,
+        "fn": 41,
+        "precision": 0.6848,
+        "recall": 0.9323,
+        "f1": 0.7897,
+        "map50": 0.8928,
+        "map50_95": 0.4131
+      },
+      "per_class": {
+        "missing_hole": {"gt": 102, "tp": 93, "fp": 4, "fn": 9, "precision": 0.9588, "recall": 0.9118, "f1": 0.9347, "ap50": 0.9267, "ap50_95": 0.3991},
+        "mouse_bite": {"gt": 100, "tp": 87, "fp": 4, "fn": 13, "precision": 0.956, "recall": 0.87, "f1": 0.911, "ap50": 0.9089, "ap50_95": 0.4613},
+        "open_circuit": {"gt": 101, "tp": 98, "fp": 5, "fn": 3, "precision": 0.9515, "recall": 0.9703, "f1": 0.9608, "ap50": 0.982, "ap50_95": 0.4521},
+        "short": {"gt": 101, "tp": 98, "fp": 59, "fn": 3, "precision": 0.6242, "recall": 0.9703, "f1": 0.7597, "ap50": 0.9698, "ap50_95": 0.392},
+        "spur": {"gt": 101, "tp": 93, "fp": 67, "fn": 8, "precision": 0.5813, "recall": 0.9208, "f1": 0.7126, "ap50": 0.9503, "ap50_95": 0.4514},
+        "spurious_copper": {"gt": 101, "tp": 96, "fp": 121, "fn": 5, "precision": 0.4424, "recall": 0.9505, "f1": 0.6038, "ap50": 0.6193, "ap50_95": 0.3226}
+      },
+      "latency_ms": {"mean": 26.45, "p50": 27.49, "p95": 30.91}
+    },
+    "tiled_sahi_640": {
+      "overall": {
+        "total_gt": 606,
+        "tp": 574,
+        "fp": 67,
+        "fn": 32,
+        "precision": 0.8955,
+        "recall": 0.9472,
+        "f1": 0.9206,
+        "map50": 0.9131,
+        "map50_95": 0.4277
+      },
+      "per_class": {
+        "missing_hole": {"gt": 102, "tp": 95, "fp": 7, "fn": 7, "precision": 0.9314, "recall": 0.9314, "f1": 0.9314, "ap50": 0.9066, "ap50_95": 0.4083},
+        "mouse_bite": {"gt": 100, "tp": 97, "fp": 8, "fn": 3, "precision": 0.9238, "recall": 0.97, "f1": 0.9463, "ap50": 0.9405, "ap50_95": 0.4631},
+        "open_circuit": {"gt": 101, "tp": 101, "fp": 4, "fn": 0, "precision": 0.9619, "recall": 1.0, "f1": 0.9806, "ap50": 0.9935, "ap50_95": 0.5203},
+        "short": {"gt": 101, "tp": 93, "fp": 10, "fn": 8, "precision": 0.9029, "recall": 0.9208, "f1": 0.9118, "ap50": 0.8747, "ap50_95": 0.3613},
+        "spur": {"gt": 101, "tp": 90, "fp": 32, "fn": 11, "precision": 0.7377, "recall": 0.8911, "f1": 0.8072, "ap50": 0.7959, "ap50_95": 0.3421},
+        "spurious_copper": {"gt": 101, "tp": 98, "fp": 6, "fn": 3, "precision": 0.9423, "recall": 0.9703, "f1": 0.9561, "ap50": 0.9676, "ap50_95": 0.4711}
+      },
+      "latency_ms": {"mean": 203.27, "p50": 200.17, "p95": 223.2}
+    },
+    "visualizations": [
+      "assets/compare_full_vs_sahi_01_11_spur_08.png",
+      "assets/compare_full_vs_sahi_02_11_spurious_copper_09.png",
+      "assets/compare_full_vs_sahi_03_11_mouse_bite_04.png"
+    ]
+  },
+  "acceleration_benchmark": {
+    "config": {
+      "test_tiles": 1133,
+      "imgsz": 640,
+      "batch": 1,
+      "warmup": 50,
+      "runs": 300,
+      "int8_calib_data": "data/processed/pcb_calib.yaml",
+      "int8_calib_images": 256,
+      "int8_calib_train_only_verified": true
+    },
+    "models": {
+      "pytorch_fp32": {
+        "label": "PyTorch FP32 (.pt)",
+        "path": "models/yolo11s_pcb_tiled.pt",
+        "size_mb": 18.29,
+        "accuracy": {"precision": 0.9567, "recall": 0.9571, "map50": 0.9573, "map50_95": 0.4806},
+        "latency": {
+          "gpu_infer_ms": {"mean": 4.965, "p50": 4.772, "p95": 6.14, "p99": 6.822},
+          "e2e_ms": {"mean": 5.83, "p50": 5.552, "p95": 7.393, "p99": 9.565},
+          "gpu_fps": 201.4,
+          "e2e_fps": 171.5,
+          "gpu_speedup": 1.0,
+          "e2e_speedup": 1.0
+        }
+      },
+      "onnx_cuda": {
+        "label": "ONNX Runtime CUDA (.onnx)",
+        "path": "models/yolo11s_pcb_tiled.onnx",
+        "size_mb": 36.18,
+        "accuracy": {"precision": 0.9542, "recall": 0.9604, "map50": 0.9619, "map50_95": 0.4815},
+        "latency": {
+          "gpu_infer_ms": {"mean": 4.157, "p50": 3.829, "p95": 5.681, "p99": 6.234},
+          "e2e_ms": {"mean": 4.484, "p50": 4.302, "p95": 5.531, "p99": 6.146},
+          "gpu_fps": 240.6,
+          "e2e_fps": 223.0,
+          "gpu_speedup": 1.19,
+          "e2e_speedup": 1.3,
+          "ort_providers": ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        }
+      },
+      "tensorrt_fp16": {
+        "label": "TensorRT FP16 (.engine)",
+        "path": "models/yolo11s_pcb_tiled_fp16.engine",
+        "size_mb": 20.81,
+        "accuracy": {"precision": 0.9542, "recall": 0.9606, "map50": 0.9618, "map50_95": 0.4812},
+        "latency": {
+          "gpu_infer_ms": {"mean": 0.889, "p50": 0.762, "p95": 1.165, "p99": 1.24},
+          "e2e_ms": {"mean": 1.31, "p50": 1.274, "p95": 1.56, "p99": 1.748},
+          "gpu_fps": 1125.4,
+          "e2e_fps": 763.2,
+          "gpu_speedup": 5.58,
+          "e2e_speedup": 4.45
+        }
+      },
+      "tensorrt_int8": {
+        "label": "TensorRT INT8 (.engine)",
+        "path": "models/yolo11s_pcb_tiled_int8.engine",
+        "size_mb": 10.88,
+        "accuracy": {"precision": 0.9477, "recall": 0.9559, "map50": 0.956, "map50_95": 0.47},
+        "latency": {
+          "gpu_infer_ms": {"mean": 0.75, "p50": 0.679, "p95": 0.932, "p99": 1.118},
+          "e2e_ms": {"mean": 1.157, "p50": 1.125, "p95": 1.333, "p99": 1.454},
+          "gpu_fps": 1333.8,
+          "e2e_fps": 864.7,
+          "gpu_speedup": 6.62,
+          "e2e_speedup": 5.04
+        }
+      }
+    }
+  }
+}

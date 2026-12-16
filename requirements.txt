@@ -7,6 +7,12 @@ torchvision==0.21.0+cu124
 ultralytics==8.4.240
 sahi==0.14.2
 
+# Inference Acceleration (pinned for CUDA 12.4 + cuDNN 9 + TRT 10.x PTQ INT8 compatibility)
+onnx==1.19.1
+onnxslim==0.1.100
+onnxruntime-gpu==1.23.2
+tensorrt-cu12==10.16.1.11
+
 # Computer Vision & Geometry
 opencv-python-headless==5.1.0.95
 pillow==13.0.0
