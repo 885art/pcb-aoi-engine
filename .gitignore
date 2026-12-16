@@ -1,0 +1,42 @@
+# Python virtual environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Datasets (raw archives & processed tiles)
+data/
+
+# Model weights, TensorRT engines & calibration caches
+models/*.pt
+models/*.pth
+models/*.onnx
+models/*.engine
+models/*.plan
+models/*.cache
+*.pt
+*.onnx
+*.engine
+*.cache
+
+# Training & inference outputs
+runs/
+outputs/
+logs/
+*.log
+
+# Notebooks & temporary files
+.ipynb_checkpoints/
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
+
+# Environment variables & local secrets
+.env
+.env.*
