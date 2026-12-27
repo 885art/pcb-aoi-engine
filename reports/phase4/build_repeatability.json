@@ -1,0 +1,57 @@
+{
+ "spec": "INT8, minmax256 calibration, optimization level 0, no FP16 fallback, evaluated on Val",
+ "independent_builds": [
+  {
+   "recall": 0.9122,
+   "precision": 0.8987,
+   "fp": 48,
+   "precision_at_r95": 0.8473
+  },
+  {
+   "recall": 0.9143,
+   "precision": 0.9344,
+   "fp": 30,
+   "precision_at_r95": 0.8362
+  },
+  {
+   "recall": 0.9101,
+   "precision": 0.8985,
+   "fp": 48,
+   "precision_at_r95": 0.7363
+  },
+  {
+   "recall": 0.9229,
+   "precision": 0.9431,
+   "fp": 26,
+   "precision_at_r95": 0.8792
+  }
+ ],
+ "layers_differing_from_build_0": [
+  66,
+  45,
+  39
+ ],
+ "shared_timing_cache": {
+  "builds": 3,
+  "predictions_bit_identical": true,
+  "build_seconds": [
+   13.0,
+   13.1,
+   13.0
+  ],
+  "seconds_without_cache": 26.8
+ },
+ "p5_branch": {
+  "images": 212,
+  "anchors_ge_0.25": {
+   "P3": 21867,
+   "P4": 335,
+   "P5": 0
+  },
+  "anchors_ge_0.01": {
+   "P3": 34427,
+   "P4": 965,
+   "P5": 0
+  }
+ }
+}
