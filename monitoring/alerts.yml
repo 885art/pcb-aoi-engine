@@ -1,0 +1,61 @@
+groups:
+  - name: pcb-aoi-service
+    rules:
+      - alert: ServiceDown
+        expr: up{job="pcb-aoi-api"} == 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "AOI API is not reachable"
+      - alert: HighLatencyP95
+        expr: histogram_quantile(0.95, sum by (le) (rate(pcb_aoi_request_duration_seconds_bucket[1m]))) > 0.5
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 server latency is {{ $value | printf \"%.2f\" }} s (limit 0.5 s)"
+      - alert: RequestsRejected
+        expr: sum(rate(pcb_aoi_requests_total{endpoint="/predict", status=~"503|504"}[1m])) > 0.1
+        for: 30s
+        labels: {severity: warning}
+        annotations:
+          summary: "The queue is rejecting or timing out {{ $value | printf \"%.1f\" }} requests/s"
+
+  # Compared with monitoring/drift_reference.json over a rolling image window.
+  - name: pcb-aoi-drift
+    rules:
+      - alert: ConfidenceDrift
+        expr: pcb_aoi_drift_confidence_psi > 0.25
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Confidence PSI is {{ $value | printf \"%.2f\" }} (limit 0.25)"
+      - alert: DefectYieldDrop
+        expr: pcb_aoi_drift_detections_ratio < 0.7
+        for: 15s
+        labels: {severity: critical}
+        annotations:
+          summary: "Defects per board fell to {{ $value | humanizePercentage }} of the reference: possible escapes"
+      - alert: DefectYieldSurge
+        expr: pcb_aoi_drift_detections_ratio > 1.5
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Defects per board rose to {{ $value | humanizePercentage }} of the reference: possible false alarms"
+      - alert: CameraDefocus
+        expr: pcb_aoi_drift_sharpness_ratio < 0.6
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Image sharpness is {{ $value | humanizePercentage }} of the reference"
+      - alert: SensorNoise
+        expr: pcb_aoi_drift_sharpness_ratio > 1.6
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "High-frequency energy is {{ $value | humanizePercentage }} of the reference"
+      - alert: LightingDecay
+        expr: pcb_aoi_drift_brightness_ratio < 0.8
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "Image brightness is {{ $value | humanizePercentage }} of the reference"

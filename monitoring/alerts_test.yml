@@ -1,0 +1,24 @@
+# promtool test rules monitoring/alerts_test.yml
+rule_files: [alerts.yml]
+evaluation_interval: 5s
+tests:
+  - interval: 5s
+    input_series:
+      - {series: pcb_aoi_drift_confidence_psi, values: "0.05x6 0.6x12"}
+      - {series: pcb_aoi_drift_detections_ratio, values: "1x6 0.4x12"}
+      - {series: pcb_aoi_drift_sharpness_ratio, values: "1x18"}
+      - {series: pcb_aoi_drift_brightness_ratio, values: "1x18"}
+    alert_rule_test:
+      - {eval_time: 25s, alertname: ConfidenceDrift, exp_alerts: []}
+      - eval_time: 80s
+        alertname: ConfidenceDrift
+        exp_alerts:
+          - exp_labels: {severity: warning}
+            exp_annotations: {summary: "Confidence PSI is 0.60 (limit 0.25)"}
+      - eval_time: 80s
+        alertname: DefectYieldDrop
+        exp_alerts:
+          - exp_labels: {severity: critical}
+            exp_annotations: {summary: "Defects per board fell to 40% of the reference: possible escapes"}
+      - {eval_time: 80s, alertname: CameraDefocus, exp_alerts: []}
+      - {eval_time: 80s, alertname: LightingDecay, exp_alerts: []}
