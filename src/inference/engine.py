@@ -32,6 +32,9 @@ from src.inference.tiling import (
 
 logger = logging.getLogger(__name__)
 
+# (tile_x, tile_y, xyxy, scores, class_ids) in tile-local pixel coordinates
+TileOutput = tuple[int, int, np.ndarray, np.ndarray, np.ndarray]
+
 
 @dataclass(frozen=True)
 class InferenceResult:
@@ -86,14 +89,22 @@ class _TensorRTBackend:
         in_dtype = self._trt_to_torch_dtype(self._engine.get_tensor_dtype(self.input_name))
         out_dtype = self._trt_to_torch_dtype(self._engine.get_tensor_dtype(self.output_name))
 
-        self.input_shape = in_shape
-        self.output_shape = out_shape
+        # A dynamic-batch engine reports -1; its real upper bound lives in the shape profile
+        self.dynamic_batch = in_shape[0] == -1
+        self.max_batch = (
+            int(self._engine.get_tensor_profile_shape(0, self.input_name)[2][0])
+            if self.dynamic_batch
+            else in_shape[0]
+        )
+        self.input_shape = (self.max_batch, *in_shape[1:])
+        # 640x640 always yields (4 + nc, 8400); TRT may report symbolic dims for dynamic engines
+        self.output_shape = (self.max_batch, *out_shape[1:])
         self.input_dtype = in_dtype
 
         # Pre-allocate persistent GPU buffers and bind once for zero-allocation execution
-        self._input_buf = torch.empty(in_shape, dtype=in_dtype, device="cuda:0")
-        self._output_buf = torch.empty(out_shape, dtype=out_dtype, device="cuda:0")
-        self._batch_out_buf = torch.empty((64, out_shape[1], out_shape[2]), dtype=out_dtype, device="cuda:0")
+        self._input_buf = torch.empty(self.input_shape, dtype=in_dtype, device="cuda:0")
+        self._output_buf = torch.empty(self.output_shape, dtype=out_dtype, device="cuda:0")
+        self._batch_out_buf = torch.empty((64, *out_shape[1:]), dtype=out_dtype, device="cuda:0")
         self._context.set_tensor_address(self.input_name, int(self._input_buf.data_ptr()))
         self._context.set_tensor_address(self.output_name, int(self._output_buf.data_ptr()))
         self._stream = torch.cuda.Stream(device="cuda:0")
@@ -125,76 +136,77 @@ class _TensorRTBackend:
             raise ValueError(f"Unsupported TensorRT dtype: {trt_dtype}")
         return mapping[trt_dtype]
 
-    def infer_gpu_tile(self, tile_chw_gpu: torch.Tensor) -> torch.Tensor:
-        """Run single 640x640 GPU tile tensor (1, 3, H, W) and return output GPU tensor."""
-        with torch.cuda.stream(self._stream):
-            self._input_buf.copy_(tile_chw_gpu)
-            ok = self._context.execute_async_v3(self._stream.cuda_stream)
-            if not ok:
-                raise RuntimeError("TensorRT execute_async_v3 returned False.")
-        self._stream.synchronize()
-        return self._output_buf
+    def _execute(self) -> None:
+        if not self._context.execute_async_v3(self._stream.cuda_stream):
+            raise RuntimeError("TensorRT execute_async_v3 returned False.")
 
-    def infer_tile_batch_gpu(
-        self,
-        full_chw_gpu: torch.Tensor,
-        grid: list[tuple[int, int]],
-        tile_size: int,
-        conf_threshold: float,
-    ) -> list[tuple[int, int, np.ndarray, np.ndarray, np.ndarray]]:
-        """Pipeline all tile TRT executions on one CUDA stream with zero mid-loop CPU sync."""
-        num_tiles = len(grid)
+    def enqueue_tiles(self, tiles: list[torch.Tensor]) -> torch.Tensor:
+        """Enqueue every (3, H, W) tile and return the (T, 4 + nc, A) output view (not yet synced)."""
+        num_tiles = len(tiles)
         if num_tiles > self._batch_out_buf.shape[0]:
             self._batch_out_buf = torch.empty(
-                (num_tiles, self.output_shape[1], self.output_shape[2]),
-                dtype=self._output_buf.dtype,
-                device="cuda:0",
+                (num_tiles, *self.output_shape[1:]), dtype=self._output_buf.dtype, device="cuda:0"
             )
-
         with torch.cuda.stream(self._stream):
-            for idx, (tx, ty) in enumerate(grid):
-                tile = full_chw_gpu[:, ty : ty + tile_size, tx : tx + tile_size]
-                self._input_buf[0].copy_(tile)
-                ok = self._context.execute_async_v3(self._stream.cuda_stream)
-                if not ok:
-                    raise RuntimeError("TensorRT execute_async_v3 returned False.")
-                self._batch_out_buf[idx].copy_(self._output_buf[0])
+            for start in range(0, num_tiles, self.max_batch):
+                chunk = tiles[start : start + self.max_batch]
+                for slot, tile in enumerate(chunk):
+                    self._input_buf[slot].copy_(tile)
+                if self.dynamic_batch:
+                    self._context.set_input_shape(
+                        self.input_name, (len(chunk), *self.input_shape[1:])
+                    )
+                self._execute()
+                self._batch_out_buf[start : start + len(chunk)].copy_(self._output_buf[: len(chunk)])
+        return self._batch_out_buf[:num_tiles]
 
-            # Single vectorized GPU confidence filter across all tiles (one D2H transfer total)
-            all_out = self._batch_out_buf[:num_tiles]  # (T, 4 + nc, 8400)
-            cls_scores = all_out[:, 4:, :]  # (T, nc, 8400)
-            max_scores, cls_ids = torch.max(cls_scores, dim=1)  # (T, 8400)
-            hit_indices = torch.nonzero(max_scores >= conf_threshold, as_tuple=False)  # (K, 2)
-
-            if hit_indices.numel() == 0:
-                self._stream.synchronize()
-                return []
-
-            t_idx = hit_indices[:, 0]
-            a_idx = hit_indices[:, 1]
-            kept_xywh = all_out[t_idx, :4, a_idx]  # (K, 4)
-            kept_scores = max_scores[t_idx, a_idx]  # (K,)
-            kept_cls = cls_ids[t_idx, a_idx]  # (K,)
-
+    def filter_to_host(
+        self, all_out: torch.Tensor, conf_per_tile: list[float]
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Vectorized GPU confidence filter; returns (tile_idx, xyxy, scores, class_ids) on host."""
+        with torch.cuda.stream(self._stream):
+            max_scores, cls_ids = torch.max(all_out[:, 4:, :], dim=1)  # (T, A)
+            if len(set(conf_per_tile)) == 1:
+                hits = max_scores >= conf_per_tile[0]
+            else:  # a micro-batch may mix requests with different thresholds
+                hits = max_scores >= torch.tensor(conf_per_tile, device="cuda:0")[:, None]
+            hit_indices = torch.nonzero(hits, as_tuple=False)  # (K, 2)
+            t_idx, a_idx = hit_indices[:, 0], hit_indices[:, 1]
             t_idx_np = t_idx.cpu().numpy()
-            xywh_np = kept_xywh.cpu().numpy()
-            scores_np = kept_scores.cpu().numpy().astype(np.float32)
-            cls_np = kept_cls.cpu().numpy().astype(np.int64)
-
+            xywh_np = all_out[t_idx, :4, a_idx].cpu().numpy()
+            scores_np = max_scores[t_idx, a_idx].cpu().numpy().astype(np.float32)
+            cls_np = cls_ids[t_idx, a_idx].cpu().numpy().astype(np.int64)
         self._stream.synchronize()
 
-        cx, cy = xywh_np[:, 0], xywh_np[:, 1]
-        bw, bh = xywh_np[:, 2], xywh_np[:, 3]
-        xyxy_all = np.stack(
-            [cx - bw * 0.5, cy - bh * 0.5, cx + bw * 0.5, cy + bh * 0.5],
-            axis=1,
-        ).astype(np.float32)
+        half = xywh_np[:, 2:] * 0.5
+        xyxy = np.concatenate([xywh_np[:, :2] - half, xywh_np[:, :2] + half], axis=1)
+        return t_idx_np, xyxy.astype(np.float32), scores_np, cls_np
 
-        results: list[tuple[int, int, np.ndarray, np.ndarray, np.ndarray]] = []
-        for uniq_t in np.unique(t_idx_np):
-            mask = t_idx_np == uniq_t
-            tx, ty = grid[int(uniq_t)]
-            results.append((tx, ty, xyxy_all[mask], scores_np[mask], cls_np[mask]))
+    def infer_images(
+        self,
+        images: list[tuple[torch.Tensor, list[tuple[int, int]], float]],
+        tile_size: int,
+    ) -> list[list[TileOutput]]:
+        """Run the tiles of several (chw, grid, conf) images through one shared execution queue."""
+        # The images were produced on torch's default stream, which callers sync beforehand.
+        tiles = [
+            chw[:, ty : ty + tile_size, tx : tx + tile_size]
+            for chw, grid, _ in images
+            for tx, ty in grid
+        ]
+        conf_per_tile = [conf for _, grid, conf in images for _ in grid]
+        t_idx, xyxy, scores, cls_ids = self.filter_to_host(self.enqueue_tiles(tiles), conf_per_tile)
+
+        results: list[list[TileOutput]] = []
+        offset = 0
+        for _, grid, _ in images:
+            per_image: list[TileOutput] = []
+            for local, (tx, ty) in enumerate(grid):
+                mask = t_idx == offset + local
+                if mask.any():
+                    per_image.append((tx, ty, xyxy[mask], scores[mask], cls_ids[mask]))
+            results.append(per_image)
+            offset += len(grid)
         return results
 
 
@@ -309,8 +321,8 @@ class PCBAOIEngine:
             if not p.is_file():
                 raise FileNotFoundError(f"Explicit model path not found: {p}")
             if p.suffix == ".engine":
-                tag = "tensorrt_int8" if "int8" in p.stem.lower() else "tensorrt_fp16"
-                return p, tag
+                known = (t for t in ("int8", "fp32", "fp16") if t in p.stem.lower())
+                return p, f"tensorrt_{next(known, 'fp16')}"
             if p.suffix == ".onnx":
                 return p, "onnx_cuda"
             raise ValueError(f"Unsupported model extension '{p.suffix}' (expected .engine or .onnx)")
@@ -354,6 +366,14 @@ class PCBAOIEngine:
         logger.info("Engine warmup complete (%d runs) in %.1f ms", runs, elapsed_ms)
         return round(elapsed_ms, 2)
 
+    @staticmethod
+    def decode(image_bytes: bytes) -> np.ndarray:
+        """Decode JPEG/PNG bytes to BGR. Thread-safe; OpenCV releases the GIL while decoding."""
+        img_bgr = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if img_bgr is None:
+            raise ValueError("Invalid or unsupported image file.")
+        return img_bgr
+
     def predict_bytes(
         self,
         image_bytes: bytes,
@@ -361,15 +381,7 @@ class PCBAOIEngine:
         ios_threshold: float | None = None,
     ) -> InferenceResult:
         """Decode raw image bytes and run tiled AOI defect detection."""
-        arr = np.frombuffer(image_bytes, dtype=np.uint8)
-        img_bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        if img_bgr is None:
-            raise ValueError("Invalid or unsupported image file.")
-        return self.predict_bgr(
-            img_bgr,
-            conf_threshold=conf_threshold,
-            ios_threshold=ios_threshold,
-        )
+        return self.predict_bgr(self.decode(image_bytes), conf_threshold, ios_threshold)
 
     def predict_bgr(
         self,
@@ -378,95 +390,112 @@ class PCBAOIEngine:
         ios_threshold: float | None = None,
     ) -> InferenceResult:
         """Run full-image GPU-sliced inference on an OpenCV BGR image."""
-        conf = self.default_conf if conf_threshold is None else float(conf_threshold)
-        ios = self.default_ios if ios_threshold is None else float(ios_threshold)
+        return self.predict_batch([img_bgr], [conf_threshold], [ios_threshold])[0]
 
-        orig_h, orig_w = img_bgr.shape[:2]
+    def _pad_to_tile(self, img_bgr: np.ndarray) -> np.ndarray:
+        """Pad bottom-right only when the image is smaller than one tile."""
+        h, w = img_bgr.shape[:2]
+        if h >= self.tile_size and w >= self.tile_size:
+            return img_bgr
+        padded = np.zeros((max(h, self.tile_size), max(w, self.tile_size), 3), dtype=np.uint8)
+        padded[:h, :w] = img_bgr
+        return padded
+
+    def predict_batch(
+        self,
+        images_bgr: list[np.ndarray],
+        conf_thresholds: list[float | None] | None = None,
+        ios_thresholds: list[float | None] | None = None,
+    ) -> list[InferenceResult]:
+        """Infer several full images together, sharing tile batches across images.
+
+        The latency fields of every result describe the whole batch, because that is how long
+        each caller really waited for the GPU.
+        """
+        n = len(images_bgr)
+        confs = [
+            self.default_conf if c is None else float(c) for c in (conf_thresholds or [None] * n)
+        ]
+        ioss = [self.default_ios if i is None else float(i) for i in (ios_thresholds or [None] * n)]
+
         t_start = time.perf_counter()
-
-        # Pad bottom-right only when input image is smaller than tile_size
-        if orig_h < self.tile_size or orig_w < self.tile_size:
-            pad_h = max(orig_h, self.tile_size)
-            pad_w = max(orig_w, self.tile_size)
-            padded = np.zeros((pad_h, pad_w, 3), dtype=np.uint8)
-            padded[:orig_h, :orig_w] = img_bgr
-            work_bgr = padded
-        else:
-            work_bgr = img_bgr
-
-        work_h, work_w = work_bgr.shape[:2]
-        grid = generate_tile_grid(work_w, work_h, tile_size=self.tile_size, overlap=self.overlap)
+        work = [self._pad_to_tile(im) for im in images_bgr]
+        grids = [
+            generate_tile_grid(im.shape[1], im.shape[0], self.tile_size, self.overlap) for im in work
+        ]
 
         with self._lock:
             if self._trt_backend is not None:
-                # Single H2D transfer of full image -> RGB CHW float normalized directly on GPU
-                gpu_bgr = torch.from_numpy(np.ascontiguousarray(work_bgr)).to(
-                    device="cuda:0", non_blocking=False
-                )
-                gpu_rgb_chw = (
-                    gpu_bgr.flip(-1).permute(2, 0, 1).to(dtype=self._trt_backend.input_dtype)
+                # One H2D transfer per full image -> RGB CHW float normalized directly on GPU
+                dtype = self._trt_backend.input_dtype
+                gpu_images = [
+                    torch.from_numpy(np.ascontiguousarray(im))
+                    .to(device="cuda:0", non_blocking=False)
+                    .flip(-1)
+                    .permute(2, 0, 1)
+                    .to(dtype=dtype)
                     / 255.0
-                )
+                    for im in work
+                ]
                 torch.cuda.synchronize()
                 t_pre = time.perf_counter()
-
-                tile_outputs = self._trt_backend.infer_tile_batch_gpu(
-                    full_chw_gpu=gpu_rgb_chw,
-                    grid=grid,
-                    tile_size=self.tile_size,
-                    conf_threshold=conf,
+                tile_outputs = self._trt_backend.infer_images(
+                    list(zip(gpu_images, grids, confs, strict=True)), self.tile_size
                 )
                 t_inf = time.perf_counter()
             else:
                 assert self._ort_backend is not None
-                rgb_chw = (
-                    np.ascontiguousarray(work_bgr[:, :, ::-1].transpose(2, 0, 1)).astype(np.float32)
+                chw_images = [
+                    np.ascontiguousarray(im[:, :, ::-1].transpose(2, 0, 1)).astype(np.float32)
                     / 255.0
-                )
+                    for im in work
+                ]
                 t_pre = time.perf_counter()
-                tile_outputs = self._ort_backend.infer_tile_batch_cpu(
-                    full_chw_np=rgb_chw,
-                    grid=grid,
-                    tile_size=self.tile_size,
-                    conf_threshold=conf,
-                )
+                tile_outputs = [
+                    self._ort_backend.infer_tile_batch_cpu(chw, grid, self.tile_size, conf)
+                    for chw, grid, conf in zip(chw_images, grids, confs, strict=True)
+                ]
                 if torch.cuda.is_available():
                     torch.cuda.synchronize()
                 t_inf = time.perf_counter()
 
-        # Project all surviving tile detections back to full-image pixel space + Class-Aware NMS-IOS
-        all_boxes: list[np.ndarray] = []
-        all_scores: list[np.ndarray] = []
-        all_cls: list[np.ndarray] = []
-        for tx, ty, xyxy, scores, cls_ids in tile_outputs:
-            proj = project_tile_boxes_to_image(xyxy, tx=tx, ty=ty, img_width=orig_w, img_height=orig_h)
-            all_boxes.append(proj)
-            all_scores.append(scores)
-            all_cls.append(cls_ids)
-
-        if all_boxes:
-            detections = class_aware_nms_ios(
-                boxes_xyxy=np.concatenate(all_boxes, axis=0),
-                scores=np.concatenate(all_scores, axis=0),
-                class_ids=np.concatenate(all_cls, axis=0),
-                ios_threshold=ios,
-                iou_threshold=0.50,
-                class_names=self.class_names,
-            )
-        else:
-            detections = []
-
+        detections = [
+            self._merge_tiles(outs, im.shape[1], im.shape[0], ios)
+            for outs, im, ios in zip(tile_outputs, images_bgr, ioss, strict=True)
+        ]
         t_end = time.perf_counter()
-        return InferenceResult(
-            image_width=orig_w,
-            image_height=orig_h,
-            num_tiles=len(grid),
-            backend=self.backend_type,
-            detections=detections,
-            preprocess_ms=round((t_pre - t_start) * 1000.0, 2),
-            infer_ms=round((t_inf - t_pre) * 1000.0, 2),
-            postprocess_ms=round((t_end - t_inf) * 1000.0, 2),
-            total_ms=round((t_end - t_start) * 1000.0, 2),
+        return [
+            InferenceResult(
+                image_width=im.shape[1],
+                image_height=im.shape[0],
+                num_tiles=len(grid),
+                backend=self.backend_type,
+                detections=dets,
+                preprocess_ms=round((t_pre - t_start) * 1000.0, 2),
+                infer_ms=round((t_inf - t_pre) * 1000.0, 2),
+                postprocess_ms=round((t_end - t_inf) * 1000.0, 2),
+                total_ms=round((t_end - t_start) * 1000.0, 2),
+            )
+            for im, grid, dets in zip(images_bgr, grids, detections, strict=True)
+        ]
+
+    def _merge_tiles(
+        self, tile_outputs: list[TileOutput], img_w: int, img_h: int, ios: float
+    ) -> list[Detection]:
+        """Project tile detections to full-image pixels and merge with Class-Aware NMS-IOS."""
+        if not tile_outputs:
+            return []
+        boxes = [
+            project_tile_boxes_to_image(xyxy, tx=tx, ty=ty, img_width=img_w, img_height=img_h)
+            for tx, ty, xyxy, _, _ in tile_outputs
+        ]
+        return class_aware_nms_ios(
+            boxes_xyxy=np.concatenate(boxes, axis=0),
+            scores=np.concatenate([o[3] for o in tile_outputs], axis=0),
+            class_ids=np.concatenate([o[4] for o in tile_outputs], axis=0),
+            ios_threshold=ios,
+            iou_threshold=0.50,
+            class_names=self.class_names,
         )
 
     def health_info(self) -> dict[str, Any]:
