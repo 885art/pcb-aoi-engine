@@ -92,7 +92,7 @@ class _TensorRTBackend:
         # A dynamic-batch engine reports -1; its real upper bound lives in the shape profile
         self.dynamic_batch = in_shape[0] == -1
         self.max_batch = (
-            int(self._engine.get_tensor_profile_shape(0, self.input_name)[2][0])
+            int(self._engine.get_tensor_profile_shape(self.input_name, 0)[2][0])
             if self.dynamic_batch
             else in_shape[0]
         )
