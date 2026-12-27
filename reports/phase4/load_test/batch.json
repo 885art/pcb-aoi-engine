@@ -1,0 +1,101 @@
+{
+ "mode": "batch",
+ "env": {
+  "SERVING_MODE": "batch",
+  "MODEL_PATH": "models/phase4/fp16_b32.engine"
+ },
+ "environment": {
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "background_util_mean_pct": 6.0,
+  "background_util_max_pct": 10,
+  "background_memory_mb": 1915,
+  "time": "2026-12-28 03:09:53"
+ },
+ "levels": [
+  {
+   "users": 1,
+   "qps": 26.11,
+   "p50_ms": 38.4,
+   "p95_ms": 46.9,
+   "p99_ms": 48.2,
+   "requests_ok": 235,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 1.8
+  },
+  {
+   "users": 2,
+   "qps": 48.0,
+   "p50_ms": 43.5,
+   "p95_ms": 46.9,
+   "p99_ms": 49.8,
+   "requests_ok": 432,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 1.5
+  },
+  {
+   "users": 4,
+   "qps": 72.11,
+   "p50_ms": 54.8,
+   "p95_ms": 69.4,
+   "p99_ms": 75.9,
+   "requests_ok": 649,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 1.8
+  },
+  {
+   "users": 8,
+   "qps": 83.11,
+   "p50_ms": 95.2,
+   "p95_ms": 99.0,
+   "p99_ms": 114.8,
+   "requests_ok": 748,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 2.5
+  },
+  {
+   "users": 16,
+   "qps": 82.22,
+   "p50_ms": 191.7,
+   "p95_ms": 200.0,
+   "p99_ms": 227.6,
+   "requests_ok": 740,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 2.3
+  },
+  {
+   "users": 32,
+   "qps": 82.67,
+   "p50_ms": 385.5,
+   "p95_ms": 417.4,
+   "p99_ms": 419.6,
+   "requests_ok": 744,
+   "rejected_503": 0,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 2.3
+  },
+  {
+   "users": 64,
+   "qps": 71.56,
+   "p50_ms": 435.4,
+   "p95_ms": 508.6,
+   "p99_ms": 547.6,
+   "requests_ok": 644,
+   "rejected_503": 4823,
+   "timeout_504": 0,
+   "other_errors": 0,
+   "health_p95_ms": 9.7
+  }
+ ],
+ "mean_batch": 2.39
+}

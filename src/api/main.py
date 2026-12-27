@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from fastapi import FastAPI, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi.responses import JSONResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from src.api.batcher import (
@@ -133,6 +134,22 @@ def create_app(
         application.state.engine = engine
     application.state.drift = drift
     gpu = m.GpuSampler()
+
+    @application.middleware("http")
+    async def shed_before_upload(request: Request, call_next: Any) -> Response:
+        """Refuse work while the queue is full *before* parsing a multi-megabyte upload.
+
+        Without this, parsing doomed uploads starves the event loop and overload cuts goodput.
+        """
+        batcher: MicroBatcher | None = getattr(request.app.state, "batcher", None)
+        if request.url.path == "/predict" and batcher is not None and batcher.is_full:
+            m.REQUESTS_TOTAL.labels(endpoint="/predict", status="503").inc()
+            async for _ in request.stream():  # drain, so the keep-alive connection stays usable
+                pass
+            return JSONResponse(
+                {"detail": "Inference queue is full."}, status_code=503, headers={"Retry-After": "1"}
+            )
+        return await call_next(request)
 
     @application.get("/health", response_model=HealthResponse, tags=["System"])
     async def health(request: Request) -> HealthResponse:

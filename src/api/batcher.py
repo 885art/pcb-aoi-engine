@@ -76,6 +76,10 @@ class MicroBatcher:
         self._gpu_thread = ThreadPoolExecutor(1, "gpu")  # one GPU: batches never run in parallel
         self._worker: asyncio.Task[None] | None = None
 
+    @property
+    def is_full(self) -> bool:
+        return self.pending >= self.config.max_pending
+
     async def start(self) -> None:
         self._worker = asyncio.create_task(self._run(), name="micro-batcher")
 
@@ -93,7 +97,7 @@ class MicroBatcher:
 
     async def submit(self, image_bytes: bytes, conf: float | None, ios: float | None) -> Any:
         """Run one request. Raises QueueFullError, DeadlineExceededError or ValueError (bad image)."""
-        if self.pending >= self.config.max_pending:
+        if self.is_full:
             raise QueueFullError
         self._set_pending(+1)
         try:
