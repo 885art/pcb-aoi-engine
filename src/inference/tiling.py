@@ -149,7 +149,8 @@ def class_aware_nms_ios(
         c_boxes = boxes_xyxy[mask]
         c_scores = scores[mask]
 
-        order = np.argsort(-c_scores)
+        # FP16/INT8 scores tie often; an unstable sort would keep an arbitrary box among equals
+        order = np.argsort(-c_scores, kind="stable")
         c_boxes = c_boxes[order]
         c_scores = c_scores[order]
 
