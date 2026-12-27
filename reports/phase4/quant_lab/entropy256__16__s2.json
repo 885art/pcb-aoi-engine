@@ -1,0 +1,123 @@
+{
+ "cache": "entropy256",
+ "modules": [
+  16
+ ],
+ "seed": 2,
+ "path": "models/phase4/_trial_int8_entropy256__16__s2.engine",
+ "size_mb": 10.84,
+ "pinned_layers": 42,
+ "conv_weight_types": {
+  "Int8": 76,
+  "Half": 12
+ },
+ "val": {
+  "at_target_recall": {
+   "conf": 0.32,
+   "recall": 0.9507494646680942,
+   "precision": 0.8844621513944223
+  },
+  "conf": 0.25,
+  "overall": {
+   "total_gt": 467,
+   "tp": 447,
+   "fp": 86,
+   "fn": 20,
+   "precision": 0.8386,
+   "recall": 0.9572,
+   "f1": 0.894,
+   "map50": 0.9237,
+   "map50_95": 0.4612
+  },
+  "per_class": {
+   "missing_hole": {
+    "gt": 78,
+    "tp": 76,
+    "fp": 4,
+    "fn": 2,
+    "precision": 0.95,
+    "recall": 0.9744,
+    "f1": 0.962,
+    "ap50": 0.9448,
+    "ap50_95": 0.4563
+   },
+   "mouse_bite": {
+    "gt": 76,
+    "tp": 73,
+    "fp": 9,
+    "fn": 3,
+    "precision": 0.8902,
+    "recall": 0.9605,
+    "f1": 0.9241,
+    "ap50": 0.9373,
+    "ap50_95": 0.4806
+   },
+   "open_circuit": {
+    "gt": 81,
+    "tp": 81,
+    "fp": 5,
+    "fn": 0,
+    "precision": 0.9419,
+    "recall": 1.0,
+    "f1": 0.9701,
+    "ap50": 0.9997,
+    "ap50_95": 0.5554
+   },
+   "short": {
+    "gt": 75,
+    "tp": 71,
+    "fp": 7,
+    "fn": 4,
+    "precision": 0.9103,
+    "recall": 0.9467,
+    "f1": 0.9281,
+    "ap50": 0.9102,
+    "ap50_95": 0.4251
+   },
+   "spur": {
+    "gt": 75,
+    "tp": 65,
+    "fp": 58,
+    "fn": 10,
+    "precision": 0.5285,
+    "recall": 0.8667,
+    "f1": 0.6566,
+    "ap50": 0.7826,
+    "ap50_95": 0.3371
+   },
+   "spurious_copper": {
+    "gt": 82,
+    "tp": 81,
+    "fp": 3,
+    "fn": 1,
+    "precision": 0.9643,
+    "recall": 0.9878,
+    "f1": 0.9759,
+    "ap50": 0.9675,
+    "ap50_95": 0.5129
+   }
+  },
+  "recall_by_size": {
+   "<52px": {
+    "gt": 56,
+    "tp": 55,
+    "recall": 0.9821
+   },
+   "52-63px": {
+    "gt": 110,
+    "tp": 106,
+    "recall": 0.9636
+   },
+   "63-76px": {
+    "gt": 149,
+    "tp": 142,
+    "recall": 0.953
+   },
+   ">=76px": {
+    "gt": 152,
+    "tp": 144,
+    "recall": 0.9474
+   }
+  }
+ }
+}

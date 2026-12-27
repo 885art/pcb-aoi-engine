@@ -1,0 +1,116 @@
+{
+ "path": "models/phase4/_trial_int8_calib_entropy256.engine",
+ "size_mb": 10.6,
+ "pinned_layers": 26,
+ "conv_weight_types": {
+  "Int8": 80,
+  "Half": 8
+ },
+ "modules": [],
+ "cache": "entropy256.cache",
+ "val": {
+  "conf": 0.25,
+  "overall": {
+   "total_gt": 467,
+   "tp": 445,
+   "fp": 74,
+   "fn": 22,
+   "precision": 0.8574,
+   "recall": 0.9529,
+   "f1": 0.9026,
+   "map50": 0.9309,
+   "map50_95": 0.464
+  },
+  "per_class": {
+   "missing_hole": {
+    "gt": 78,
+    "tp": 75,
+    "fp": 4,
+    "fn": 3,
+    "precision": 0.9494,
+    "recall": 0.9615,
+    "f1": 0.9554,
+    "ap50": 0.9459,
+    "ap50_95": 0.4515
+   },
+   "mouse_bite": {
+    "gt": 76,
+    "tp": 72,
+    "fp": 9,
+    "fn": 4,
+    "precision": 0.8889,
+    "recall": 0.9474,
+    "f1": 0.9172,
+    "ap50": 0.9355,
+    "ap50_95": 0.4858
+   },
+   "open_circuit": {
+    "gt": 81,
+    "tp": 81,
+    "fp": 4,
+    "fn": 0,
+    "precision": 0.9529,
+    "recall": 1.0,
+    "f1": 0.9759,
+    "ap50": 0.9994,
+    "ap50_95": 0.5276
+   },
+   "short": {
+    "gt": 75,
+    "tp": 72,
+    "fp": 6,
+    "fn": 3,
+    "precision": 0.9231,
+    "recall": 0.96,
+    "f1": 0.9412,
+    "ap50": 0.9309,
+    "ap50_95": 0.4422
+   },
+   "spur": {
+    "gt": 75,
+    "tp": 67,
+    "fp": 49,
+    "fn": 8,
+    "precision": 0.5776,
+    "recall": 0.8933,
+    "f1": 0.7016,
+    "ap50": 0.8155,
+    "ap50_95": 0.3633
+   },
+   "spurious_copper": {
+    "gt": 82,
+    "tp": 78,
+    "fp": 2,
+    "fn": 4,
+    "precision": 0.975,
+    "recall": 0.9512,
+    "f1": 0.963,
+    "ap50": 0.9583,
+    "ap50_95": 0.5134
+   }
+  },
+  "recall_by_size": {
+   "<52px": {
+    "gt": 56,
+    "tp": 55,
+    "recall": 0.9821
+   },
+   "52-63px": {
+    "gt": 110,
+    "tp": 108,
+    "recall": 0.9818
+   },
+   "63-76px": {
+    "gt": 149,
+    "tp": 141,
+    "recall": 0.9463
+   },
+   ">=76px": {
+    "gt": 152,
+    "tp": 141,
+    "recall": 0.9276
+   }
+  }
+ },
+ "seconds": 288.8
+}
