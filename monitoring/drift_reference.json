@@ -1,0 +1,16 @@
+{
+ "conf_counts": [
+  8,
+  5,
+  1,
+  6,
+  163,
+  135,
+  0
+ ],
+ "mean_confidence": 0.723,
+ "detections_per_image": 5.3,
+ "brightness": 53.02,
+ "sharpness": 0.036422,
+ "num_images": 60
+}

@@ -58,7 +58,7 @@ DRIFT_BRIGHTNESS_RATIO = Gauge(
     "pcb_aoi_drift_brightness_ratio", "Rolling image brightness divided by the reference"
 )
 DRIFT_SHARPNESS_RATIO = Gauge(
-    "pcb_aoi_drift_sharpness_ratio", "Rolling Laplacian variance divided by the reference"
+    "pcb_aoi_drift_sharpness_ratio", "Rolling brightness-normalized sharpness divided by the reference"
 )
 DRIFT_WINDOW_IMAGES = Gauge("pcb_aoi_drift_window_images", "Images in the drift window")
 

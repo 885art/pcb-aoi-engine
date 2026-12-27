@@ -48,7 +48,7 @@ groups:
         annotations:
           summary: "Image sharpness is {{ $value | humanizePercentage }} of the reference"
       - alert: SensorNoise
-        expr: pcb_aoi_drift_sharpness_ratio > 1.6
+        expr: pcb_aoi_drift_sharpness_ratio > 1.4
         for: 15s
         labels: {severity: warning}
         annotations:

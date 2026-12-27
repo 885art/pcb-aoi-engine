@@ -33,7 +33,9 @@ def test_image_quality_reacts_to_blur_and_darkening() -> None:
     img = np.random.default_rng(0).integers(0, 256, (1200, 1300, 3), dtype=np.uint8)
     bright, sharp = image_quality(img)
     assert image_quality(cv2.GaussianBlur(img, (0, 0), 1.5))[1] < 0.5 * sharp
-    assert image_quality((img * 0.6).astype(np.uint8))[0] < 0.7 * bright
+    dark_bright, dark_sharp = image_quality((img * 0.6).astype(np.uint8))
+    assert dark_bright < 0.7 * bright
+    assert dark_sharp == pytest.approx(sharp, rel=0.05)  # dim light must not look like defocus
 
 
 def _reference() -> DriftReference:

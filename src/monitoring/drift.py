@@ -1,8 +1,10 @@
 """Label-free drift signals: confidence PSI, detections per board and input image quality.
 
-Mean confidence alone is misleading. When images degrade, weak detections fall under the threshold
-and vanish, so the mean of the *surviving* scores can stay flat or even rise. The monitor therefore
-also tracks how many defects each board yields, and simple image statistics.
+Mean confidence alone is not enough: it moves only a little and does not say why. On this model,
+degraded images mostly add weak false alarms, so defects per board rise while precision falls
+(reports/phase4/drift_offline.json). If weak true detections vanished instead, the mean of the
+survivors could even rise. The monitor therefore also tracks the yield per board and simple image
+statistics, which point at the cause.
 """
 
 from __future__ import annotations
@@ -34,15 +36,19 @@ def psi(expected: np.ndarray, actual: np.ndarray, prior_weight: float = 4.0) -> 
 
 
 def image_quality(img_bgr: np.ndarray) -> tuple[float, float]:
-    """(mean brightness 0-255, sharpness as variance of Laplacian) on the centre 1024x1024 crop.
+    """(mean brightness 0-255, brightness-normalized sharpness) on the centre 1024x1024 crop.
 
-    The crop keeps native resolution: downscaling first would hide mild defocus.
+    The crop keeps native resolution: downscaling first would hide mild defocus. Laplacian variance
+    scales with the square of the light level, so it is divided by it; otherwise a dim lamp would
+    look like a defocused lens.
     """
     h, w = img_bgr.shape[:2]
     side = min(1024, h, w)
     y, x = (h - side) // 2, (w - side) // 2
     gray = cv2.cvtColor(img_bgr[y : y + side, x : x + side], cv2.COLOR_BGR2GRAY)
-    return float(gray.mean()), float(cv2.Laplacian(gray, cv2.CV_32F).var())
+    brightness = float(gray.mean())
+    sharpness = float(cv2.Laplacian(gray, cv2.CV_32F).var()) / max(brightness, 1.0) ** 2
+    return brightness, sharpness
 
 
 @dataclass(frozen=True)
@@ -67,7 +73,7 @@ class DriftReference:
             mean_confidence=round(float(flat.mean()), 4),
             detections_per_image=round(len(flat) / len(scores), 4),
             brightness=round(float(q[:, 0].mean()), 2),
-            sharpness=round(float(q[:, 1].mean()), 2),
+            sharpness=round(float(q[:, 1].mean()), 6),
             num_images=len(scores),
         )
 

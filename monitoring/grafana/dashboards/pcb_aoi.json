@@ -382,7 +382,7 @@
   {
    "id": 10,
    "title": "Defects per board vs reference",
-   "description": "Read this together with mean confidence: weak detections vanish first, which can hide drift in the mean.",
+   "description": "Above 150%: likely false alarms from degraded images. Below 70%: likely escapes.",
    "type": "timeseries",
    "datasource": {
     "type": "prometheus",
@@ -568,7 +568,7 @@
       "uid": "prometheus"
      },
      "expr": "pcb_aoi_drift_sharpness_ratio",
-     "legendFormat": "sharpness (Laplacian variance)"
+     "legendFormat": "sharpness (normalized)"
     }
    ],
    "fieldConfig": {
@@ -586,9 +586,9 @@
   },
   {
    "id": 14,
-   "title": "Alerts",
-   "description": "",
-   "type": "alertlist",
+   "title": "Firing alerts",
+   "description": "History of Prometheus alerts in the firing state.",
+   "type": "state-timeline",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -599,20 +599,56 @@
     "w": 24,
     "h": 6
    },
-   "targets": [],
+   "targets": [
+    {
+     "refId": "A",
+     "datasource": {
+      "type": "prometheus",
+      "uid": "prometheus"
+     },
+     "expr": "max by (alertname) (ALERTS{alertstate=\"firing\"})",
+     "legendFormat": "{{alertname}}"
+    }
+   ],
    "fieldConfig": {
     "defaults": {
-     "unit": "short"
+     "color": {
+      "mode": "thresholds"
+     },
+     "noValue": "none firing",
+     "custom": {
+      "fillOpacity": 80,
+      "lineWidth": 0
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "firing",
+         "color": "red"
+        }
+       }
+      }
+     ]
     },
     "overrides": []
    },
    "options": {
-    "stateFilter": {
-     "firing": true,
-     "pending": true
-    },
-    "viewMode": "list",
-    "datasource": "Prometheus"
+    "showValue": "never",
+    "rowHeight": 0.7,
+    "legend": {
+     "showLegend": false
+    }
    }
   }
  ]
