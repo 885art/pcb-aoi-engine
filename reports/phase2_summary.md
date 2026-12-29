@@ -1,8 +1,9 @@
 # Phase 2 實驗總結報告：模型對照、SAHI 全圖評估與 TensorRT 量化壓測
 
 - **硬體與環境**：NVIDIA GeForce RTX 4090 (24 GB VRAM)｜Python 3.12.3｜PyTorch `2.6.0+cu124`｜Ultralytics `8.4.240`｜SAHI `0.14.2`
-- **推論加速套件（CUDA 12.4 相容鎖定）**：`onnx==1.19.1`、`onnxslim==0.1.100`、`onnxruntime-gpu==1.23.2`、`tensorrt-cu12==10.16.1.11`
+- **推論加速套件（CUDA 12.4 相容鎖定）**：`onnx==1.19.1`、`onnxslim==0.1.57`、`onnxruntime-gpu==1.23.2`、`tensorrt-cu12==10.16.1.11`
 - **防洩漏分群**：嚴格沿用 Phase 1 母板 Group Split（`Train: 01, 04, 05, 06, 07, 08`｜`Val: 09, 10`｜`Test: 11, 12`），所有 Test 評估與 INT8 PTQ 校準均 0 洩漏。
+- **Val 後處理選定（92 張 Val 全圖、467 框）**：`NMS+IOU (0.50)` F1=`0.8118` / mAP@50=`0.9303` / FP=`199` vs **`NMS+IOS (0.50)` F1=`0.8523` (+4.05%) / mAP@50=`0.9344` / FP=`139` (-30.2%)**，嚴格依 Val 結果選定 `NMS+IOS` 後再評測 Test。
 
 ---
 
@@ -56,4 +57,7 @@
    - 若以每張高解析度 PCB 約 25 張切片估算，搭配 TensorRT INT8 引擎（純 GPU `0.75 ms × 25 ≈ 18.8 ms`），後續在 Phase 3 服務化中將能大幅突破 PyTorch+SAHI 的 203 ms 瓶頸，滿足產線即時 AOI 節拍需求。
 2. **CUDA 12.4 相容性排障紀錄（已寫入 `requirements.txt` 鎖定）**：
    - 預設 `pip install tensorrt` 與 `onnxruntime-gpu` 會拉取 CUDA 13 建置版（`tensorrt 11.5` 移除 PTQ `BuilderFlag.INT8`/`FP16` 與 `int8_calibrator`；`onnxruntime-gpu 1.32.0` 依賴 `libcublasLt.so.13` 導致退回 CPU）。
-   - 改鎖定 **`tensorrt-cu12==10.16.1.11`**、**`onnxruntime-gpu==1.23.2`**（搭配 `ort.preload_dlls()` 銜接 PyTorch 內建 CUDA 12.4 + cuDNN 9）與 **`onnx==1.19.1`**（相容 ORT 1.23.2 最大 IR v11 限制），全鏈路 GPU 加速驗證通過。
+   - 改鎖定 **`tensorrt-cu12==10.16.1.11`**、**`onnxruntime-gpu==1.23.2`**（搭配 `ort.preload_dlls()` 銜接 PyTorch 內建 CUDA 12.4 + cuDNN 9）、**`onnx==1.19.1`**（相容 ORT 1.23.2 最大 IR v11 限制）與 **`onnxslim==0.1.57`**（與 `torch==2.6.0+cu124` 的 `sympy==1.13.1` 零衝突），全鏈路 GPU 加速與單次 Docker build 均驗證通過。
+3. **部署引擎全圖驗證補充（詳見 `reports/deploy_validation_audit.json`）**：
+   - Phase 3 GPU 切片 `Deploy TensorRT FP16` 於 120 張 Test 全圖達 `mAP@50 = 0.9119 / F1 = 0.9183 / Recall = 0.9455`（與 PyTorch+SAHI 幾乎一致），同條件 `conf=0.25` 記憶體內耗時 `33.66 ms`（較 SAHI `166.72 ms` 加速 **4.95×**）。
+   - `Deploy TensorRT INT8` 雖僅快 `2.1 ms`（`31.54 ms`），但於全圖 `conf=0.25` 下 Recall 降至 `0.8993`（-4.62%），故產線預設採 **`FP16`**。

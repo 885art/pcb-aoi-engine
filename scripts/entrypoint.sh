@@ -2,7 +2,7 @@
 set -euo pipefail
 
 MODELS_DIR="${MODELS_DIR:-/app/models}"
-MODEL_PRECISION="${MODEL_PRECISION:-int8}"
+MODEL_PRECISION="${MODEL_PRECISION:-fp16}"
 REBUILD_ENGINE="${REBUILD_ENGINE:-0}"
 BASE_PT="${MODELS_DIR}/yolo11s_pcb_tiled.pt"
 CALIB_YAML="${CALIB_YAML:-/app/data/processed/pcb_calib.yaml}"

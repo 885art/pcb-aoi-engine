@@ -40,3 +40,7 @@ Thumbs.db
 # Environment variables & local secrets
 .env
 .env.*
+
+# C++ build tree & fetched TensorRT headers
+cpp/build/
+cpp/third_party/

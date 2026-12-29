@@ -1,0 +1,10 @@
+# Phase 4 build, load-test and plotting tools (install on top of requirements.txt)
+cmake==4.5.2
+ninja==1.13.2
+pybind11==3.1.0
+nvidia-cuda-nvcc-cu12==12.4.131
+locust==2.48.0
+nvidia-ml-py==13.620.70
+pytest==9.2.0
+ruff==0.17.7
+httpx==0.29.0

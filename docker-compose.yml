@@ -9,14 +9,22 @@ services:
       - "8000:8000"
     environment:
       - MODELS_DIR=/app/models
-      - MODEL_PRECISION=${MODEL_PRECISION:-int8}
+      - MODEL_PRECISION=${MODEL_PRECISION:-fp16}
       - REBUILD_ENGINE=${REBUILD_ENGINE:-0}
       - CONF_THRESHOLD=${CONF_THRESHOLD:-0.25}
       - IOS_THRESHOLD=${IOS_THRESHOLD:-0.50}
       - WARMUP_RUNS=${WARMUP_RUNS:-5}
+      - MODEL_PATH=${MODEL_PATH:-}
+      - SERVING_MODE=${SERVING_MODE:-batch}
+      - BATCH_MAX_SIZE=${BATCH_MAX_SIZE:-4}
+      - BATCH_MAX_WAIT_MS=${BATCH_MAX_WAIT_MS:-4}
+      - QUEUE_MAX_PENDING=${QUEUE_MAX_PENDING:-32}
+      - REQUEST_TIMEOUT_S=${REQUEST_TIMEOUT_S:-2}
+      - DRIFT_REFERENCE=/app/monitoring/drift_reference.json
     volumes:
       - ./models:/app/models
       - ./data/processed:/app/data/processed:ro
+      - ./monitoring:/app/monitoring:ro
     deploy:
       resources:
         reservations:
@@ -40,7 +48,26 @@ services:
       - "9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
     depends_on:
       pcb-aoi-api:
         condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    container_name: pcb-aoi-grafana
+    profiles: ["monitoring"]
+    ports:
+      - "127.0.0.1:3000:3000"  # anonymous read-only access, so keep it on localhost
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_AUTH_DISABLE_LOGIN_FORM=true
+      - GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH=/var/lib/grafana/dashboards/pcb_aoi.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
     restart: unless-stopped

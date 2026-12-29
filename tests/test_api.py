@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
 from typing import Any
 
 import cv2
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from src.api.main import create_app
 from src.inference.tiling import Detection
+from src.monitoring.drift import DriftMonitor, DriftReference
 
 
 @dataclass(frozen=True)
@@ -145,3 +149,79 @@ def test_predict_rejects_invalid_image() -> None:
             files={"file": ("corrupt.jpg", b"not-an-image", "image/jpeg")},
         )
         assert resp.status_code == 400
+
+
+class _BatchMockEngine(_MockPCBEngine):
+    """Mock with the batch API, so requests go through the micro-batcher."""
+
+    def __init__(self, delay_s: float = 0.0, scores: tuple[float, ...] | None = None) -> None:
+        self.delay_s = delay_s
+        self.scores = scores
+
+    def decode(self, image_bytes: bytes) -> np.ndarray:
+        img = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
+        if img is None:
+            raise ValueError("Invalid or unsupported image file.")
+        return img
+
+    def predict_batch(self, images: Any, confs: Any = None, ioss: Any = None) -> list[_MockResult]:
+        time.sleep(self.delay_s)
+        out = []
+        for img, conf in zip(images, confs, strict=True):
+            result = self.predict_bytes(_make_png_bytes(img.shape[1], img.shape[0]), conf)
+            if self.scores is not None:
+                dets = [Detection(0, "missing_hole", s, 1, 1, 50, 50) for s in self.scores]
+                result = replace(result, detections=dets)
+            out.append(result)
+        return out
+
+
+def _post(client: TestClient, **kwargs: Any) -> Any:
+    return client.post("/predict", files={"file": ("a.png", _make_png_bytes(700, 650))}, **kwargs)
+
+
+def test_batched_predict_matches_direct_contract() -> None:
+    with TestClient(create_app(engine=_BatchMockEngine())) as client:
+        body = _post(client).json()
+        assert (body["image_width"], body["image_height"], body["defect_count"]) == (700, 650, 2)
+        assert _post(client, params={"conf_threshold": 0.9}).json()["defect_count"] == 1
+        assert client.post("/predict", files={"file": ("x", b"junk")}).status_code == 400
+        metrics = client.get("/metrics").text
+        assert "pcb_aoi_batch_size_count" in metrics
+        assert "pcb_aoi_detection_confidence_bucket" in metrics
+
+
+def test_overload_returns_503_with_retry_after(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("QUEUE_MAX_PENDING", "1")
+    with TestClient(create_app(engine=_BatchMockEngine(delay_s=0.3))) as client:
+        with ThreadPoolExecutor(4) as pool:
+            responses = list(pool.map(lambda _: _post(client), range(4)))
+    codes = sorted(r.status_code for r in responses)
+    assert codes[0] == 200 and codes[-1] == 503
+    assert next(r for r in responses if r.status_code == 503).headers["retry-after"] == "1"
+
+
+def test_deadline_returns_504_and_health_stays_responsive(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("REQUEST_TIMEOUT_S", "0.2")
+    with TestClient(create_app(engine=_BatchMockEngine(delay_s=0.6))) as client:
+        with ThreadPoolExecutor(1) as pool:
+            slow = pool.submit(_post, client)
+            time.sleep(0.05)
+            t0 = time.perf_counter()
+            assert client.get("/health").status_code == 200
+            assert time.perf_counter() - t0 < 0.15  # inference no longer blocks the event loop
+            assert slow.result().status_code == 504
+
+
+def test_drift_gauges_follow_degraded_traffic() -> None:
+    reference = DriftReference.build([[0.8, 0.9, 0.85]] * 20, [(100.0, 100.0)] * 20)
+    drift = DriftMonitor(reference, window=5, min_images=2)
+    with TestClient(create_app(engine=_BatchMockEngine(scores=(0.3,)), drift=drift)) as client:
+        for _ in range(3):
+            _post(client)
+        lines = dict(
+            ln.rsplit(" ", 1) for ln in client.get("/metrics").text.splitlines() if ln[0] != "#"
+        )
+    assert float(lines["pcb_aoi_drift_confidence_psi"]) > 0.25
+    assert float(lines["pcb_aoi_drift_detections_ratio"]) == pytest.approx(1 / 3)
+    assert float(lines["pcb_aoi_drift_brightness_ratio"]) == 0.0

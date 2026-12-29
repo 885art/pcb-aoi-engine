@@ -1,0 +1,115 @@
+[
+ {
+  "phase": "clean",
+  "severity": 0.0,
+  "requests": 250,
+  "http": {
+   "200": 250
+  },
+  "started": 1798398889.727253,
+  "ended": 1798398945.7288346,
+  "confidence_psi": 0.0581,
+  "mean_confidence": 0.7309,
+  "detections_ratio": 0.9937,
+  "brightness_ratio": 0.9997,
+  "sharpness_ratio": 1.0004,
+  "alerts_first_seen_s": {},
+  "alerts_firing_at_end": []
+ },
+ {
+  "phase": "dim_light",
+  "severity": 0.55,
+  "requests": 250,
+  "http": {
+   "200": 250
+  },
+  "started": 1798398945.8989463,
+  "ended": 1798399001.900411,
+  "confidence_psi": 0.3803,
+  "mean_confidence": 0.6381,
+  "detections_ratio": 1.2767,
+  "brightness_ratio": 0.551,
+  "sharpness_ratio": 1.0859,
+  "alerts_first_seen_s": {
+   "LightingDecay": 25.5,
+   "ConfidenceDrift": 30.3
+  },
+  "alerts_firing_at_end": [
+   "ConfidenceDrift",
+   "LightingDecay"
+  ]
+ },
+ {
+  "phase": "defocus",
+  "severity": 1.8,
+  "requests": 250,
+  "http": {
+   "200": 250
+  },
+  "started": 1798399002.1356301,
+  "ended": 1798399058.1368487,
+  "confidence_psi": 1.4427,
+  "mean_confidence": 0.5588,
+  "detections_ratio": 1.6918,
+  "brightness_ratio": 0.9994,
+  "sharpness_ratio": 0.0507,
+  "alerts_first_seen_s": {
+   "ConfidenceDrift": 1.5,
+   "LightingDecay": 1.5,
+   "CameraDefocus": 23.9,
+   "DefectYieldSurge": 28.6
+  },
+  "alerts_firing_at_end": [
+   "CameraDefocus",
+   "ConfidenceDrift",
+   "DefectYieldSurge"
+  ]
+ },
+ {
+  "phase": "noise",
+  "severity": 20.0,
+  "requests": 250,
+  "http": {
+   "200": 250
+  },
+  "started": 1798399058.7841535,
+  "ended": 1798399114.7853954,
+  "confidence_psi": 1.3279,
+  "mean_confidence": 0.5659,
+  "detections_ratio": 1.8208,
+  "brightness_ratio": 1.0101,
+  "sharpness_ratio": 1.5498,
+  "alerts_first_seen_s": {
+   "ConfidenceDrift": 1.5,
+   "DefectYieldSurge": 1.5,
+   "CameraDefocus": 1.5,
+   "SensorNoise": 31.9
+  },
+  "alerts_firing_at_end": [
+   "ConfidenceDrift",
+   "DefectYieldSurge",
+   "SensorNoise"
+  ]
+ },
+ {
+  "phase": "recovered",
+  "severity": 0.0,
+  "requests": 250,
+  "http": {
+   "200": 250
+  },
+  "started": 1798399114.9220543,
+  "ended": 1798399170.9240415,
+  "confidence_psi": 0.0581,
+  "mean_confidence": 0.7309,
+  "detections_ratio": 0.9937,
+  "brightness_ratio": 0.9997,
+  "sharpness_ratio": 1.0004,
+  "alerts_first_seen_s": {
+   "ConfidenceDrift": 1.4,
+   "DefectYieldSurge": 1.4,
+   "SensorNoise": 1.4
+  },
+  "alerts_firing_at_end": []
+ }
+]

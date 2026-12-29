@@ -32,10 +32,21 @@ jobs:
             PyYAML==6.0.5 \
             httpx==0.29.0 \
             pytest==9.2.0 \
-            ruff==0.17.7
+            ruff==0.17.7 \
+            cmake==4.5.2 \
+            ninja==1.13.2 \
+            pybind11==3.1.0
 
       - name: Run Ruff lint check
         run: ruff check .
 
+      - name: Build C++ parity module (no CUDA)
+        run: PYTHON=python cpp/build.sh --cpu-only
+
       - name: Run Pytest suite (CPU-only mock engine)
         run: pytest -v
+
+      - name: Unit-test Prometheus alert rules
+        run: >
+          docker run --rm -v "$PWD/monitoring:/m:ro" --entrypoint promtool
+          prom/prometheus:v2.54.1 test rules /m/alerts_test.yml

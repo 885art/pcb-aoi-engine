@@ -1,0 +1,123 @@
+{
+ "cache": "entropy256",
+ "modules": [
+  10
+ ],
+ "seed": 0,
+ "path": "models/phase4/_trial_int8_entropy256__10__s0.engine",
+ "size_mb": 11.48,
+ "pinned_layers": 57,
+ "conv_weight_types": {
+  "Half": 15,
+  "Int8": 73
+ },
+ "val": {
+  "at_target_recall": {
+   "conf": 0.24,
+   "recall": 0.9507494646680942,
+   "precision": 0.8897795591182365
+  },
+  "conf": 0.25,
+  "overall": {
+   "total_gt": 467,
+   "tp": 443,
+   "fp": 53,
+   "fn": 24,
+   "precision": 0.8931,
+   "recall": 0.9486,
+   "f1": 0.92,
+   "map50": 0.9363,
+   "map50_95": 0.4588
+  },
+  "per_class": {
+   "missing_hole": {
+    "gt": 78,
+    "tp": 75,
+    "fp": 4,
+    "fn": 3,
+    "precision": 0.9494,
+    "recall": 0.9615,
+    "f1": 0.9554,
+    "ap50": 0.9488,
+    "ap50_95": 0.4533
+   },
+   "mouse_bite": {
+    "gt": 76,
+    "tp": 72,
+    "fp": 8,
+    "fn": 4,
+    "precision": 0.9,
+    "recall": 0.9474,
+    "f1": 0.9231,
+    "ap50": 0.947,
+    "ap50_95": 0.4657
+   },
+   "open_circuit": {
+    "gt": 81,
+    "tp": 81,
+    "fp": 4,
+    "fn": 0,
+    "precision": 0.9529,
+    "recall": 1.0,
+    "f1": 0.9759,
+    "ap50": 0.9997,
+    "ap50_95": 0.5456
+   },
+   "short": {
+    "gt": 75,
+    "tp": 70,
+    "fp": 7,
+    "fn": 5,
+    "precision": 0.9091,
+    "recall": 0.9333,
+    "f1": 0.9211,
+    "ap50": 0.9085,
+    "ap50_95": 0.4234
+   },
+   "spur": {
+    "gt": 75,
+    "tp": 69,
+    "fp": 27,
+    "fn": 6,
+    "precision": 0.7188,
+    "recall": 0.92,
+    "f1": 0.807,
+    "ap50": 0.8558,
+    "ap50_95": 0.3579
+   },
+   "spurious_copper": {
+    "gt": 82,
+    "tp": 76,
+    "fp": 3,
+    "fn": 6,
+    "precision": 0.962,
+    "recall": 0.9268,
+    "f1": 0.9441,
+    "ap50": 0.9583,
+    "ap50_95": 0.5073
+   }
+  },
+  "recall_by_size": {
+   "<52px": {
+    "gt": 56,
+    "tp": 55,
+    "recall": 0.9821
+   },
+   "52-63px": {
+    "gt": 110,
+    "tp": 107,
+    "recall": 0.9727
+   },
+   "63-76px": {
+    "gt": 149,
+    "tp": 141,
+    "recall": 0.9463
+   },
+   ">=76px": {
+    "gt": 152,
+    "tp": 140,
+    "recall": 0.9211
+   }
+  }
+ }
+}
